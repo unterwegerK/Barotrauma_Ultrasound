@@ -1,11 +1,12 @@
-﻿using Barotrauma.Extensions;
-using Microsoft.Xna.Framework;
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using System.Xml.Linq;
+using Barotrauma.Extensions;
 using Barotrauma.RuinGeneration;
+using Microsoft.Xna.Framework;
 
 namespace Barotrauma
 {
@@ -309,6 +310,16 @@ namespace Barotrauma
                 Biome.Prefabs.TryGet(biomeId, out biome);
             }
             generationParams ??= LevelGenerationParams.GetRandom(seed, type, selectedDifficulty, pvpOnly: pvpOnly, biomeId: biomeId);
+
+            const string mapSizeFactorParameter = "--mapSizeFactor";
+            var arguments = ((ImmutableArray<string>)typeof(GameMain).GetField("ConsoleArguments").GetValue(GameMain.Instance));
+            int mapSizeFactorIndex = arguments.FindIndex(a => a.StartsWith(mapSizeFactorParameter));
+            string commandLineArgument = arguments[mapSizeFactorIndex + 1];
+            int mapSizeFactor = commandLineArgument == null ? 1 : int.Parse(commandLineArgument); //1; 2; 5; 10;
+
+            generationParams.MinWidth = 100000 * mapSizeFactor;
+            generationParams.MaxWidth = 100000 * mapSizeFactor;
+            generationParams.Height = 40000 * mapSizeFactor;
 
             biome ??=
                 Biome.Prefabs.FirstOrDefault(b => generationParams?.AllowedBiomeIdentifiers.Contains(b.Identifier) ?? false) ??

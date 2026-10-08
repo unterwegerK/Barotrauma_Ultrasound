@@ -789,6 +789,12 @@ namespace Barotrauma
                         loadingScreenOpen = false;
                     }
 
+                    if (TitleScreen.LoadState >= 100.0f && !TitleScreen.PlayingSplashScreen)
+                    {
+                        loadingScreenOpen = false;
+                        MainMenuScreen.QuickStart(fixedSeed: true);
+                    }
+
 #if DEBUG
                     if (PlayerInput.KeyHit(Keys.LeftShift))
                     {

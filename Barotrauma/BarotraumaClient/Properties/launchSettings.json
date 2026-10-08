@@ -2,6 +2,7 @@
   "profiles": {
     "WindowsClient": {
       "commandName": "Project",
+      "commandLineArgs": "--mapSizeFactor 8",
       "nativeDebugging": false
     },
     "MacClient": {

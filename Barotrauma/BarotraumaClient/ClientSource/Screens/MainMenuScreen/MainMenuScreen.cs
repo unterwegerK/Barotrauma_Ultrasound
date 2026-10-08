@@ -466,7 +466,7 @@ namespace Barotrauma
             };
 
             //debug button for quickly starting a new round
-#if DEBUG
+//#if DEBUG
             new GUIButton(new RectTransform(new Point(300, 30), Frame.RectTransform, Anchor.TopRight) { AbsoluteOffset = new Point(40, 80) },
                 "Quickstart (dev)", style: "GUIButtonLarge", color: GUIStyle.Red)
             {
@@ -476,7 +476,7 @@ namespace Barotrauma
                 {
                     SelectTab(tb, userdata);
 
-                    QuickStart();
+                    QuickStart(fixedSeed: true);
 
                     return true;
                 }
@@ -542,7 +542,7 @@ namespace Barotrauma
                     return true;
                 }
             };
-#endif
+//#endif
             var minButtonSize = new Point(120, 20);
             var maxButtonSize = new Point(480, 80);
 
@@ -968,6 +968,8 @@ namespace Barotrauma
                 characterInfo.SetNameBasedOnJob();
             }
             gamesession.CrewManager.InitSinglePlayerRound();
+
+            GameMain.Instance.Exit();
         }
 
         private void ShowTutorialSkipWarning(Tab tabToContinueTo)

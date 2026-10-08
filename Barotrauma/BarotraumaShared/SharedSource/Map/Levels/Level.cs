@@ -10,12 +10,18 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using Voronoi2;
 
 namespace Barotrauma
 {
+    using System.Diagnostics.Tracing;
+
+    using System;
+    using System.Threading;
+
     partial class Level : Entity, IServerSerializable
     {
         public enum PlacementType
@@ -510,6 +516,9 @@ namespace Barotrauma
 
         public static Level Generate(LevelData levelData, bool mirror, Location startLocation, Location endLocation, SubmarineInfo startOutpost = null, SubmarineInfo endOutpost = null)
         {
+            Stopwatch sw = Stopwatch.StartNew();
+            TimeSpan startProcessorTime = Process.GetCurrentProcess().TotalProcessorTime;
+
             Debug.Assert(levelData.Biome != null);
             if (levelData.Biome == null) { throw new ArgumentException("Biome was null"); }
             if (levelData.Size.X <= 0) { throw new ArgumentException("Level width needs to be larger than zero."); }
@@ -521,6 +530,18 @@ namespace Barotrauma
                 preSelectedEndOutpost = endOutpost
             };
             level.Generate(mirror, startLocation, endLocation);
+
+            TimeSpan endProcessorTime = Process.GetCurrentProcess().TotalProcessorTime;
+            sw.Stop();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            using (StreamWriter writer = new StreamWriter(new FileStream("LevelGenerationTime.dat", FileMode.OpenOrCreate)))
+            {
+                writer.WriteLine($"{sw.ElapsedMilliseconds} {(endProcessorTime-startProcessorTime).TotalMilliseconds} {Process.GetCurrentProcess().WorkingSet64} {Process.GetCurrentProcess().PeakWorkingSet64}");
+            }
+
+            Trace.WriteLine($"Time for level generation: {sw.ElapsedMilliseconds}");
+
             return level;
         }
 
@@ -742,9 +763,15 @@ namespace Barotrauma
                 List<GraphEdge> graphEdges = voronoi.MakeVoronoiGraph(siteCoordsX.ToArray(), siteCoordsY.ToArray(), borders.Width, borders.Height);
                 Debug.WriteLine("Graph edges after generating voronoi graph: " + graphEdges.Count);
                 cells = CaveGenerator.GraphEdgesToCells(graphEdges, borders, GridCellSize, out cellGrid);
+
+                //Performance optimization #2
+                //ProximityGrid<VoronoiCell> proximityGrid = CreateVoronoiProximityGrid();
+                //float maxCellSize = GetVoronoiCellSizeUpperBounds();
+
                 for (int i = 0; i < cells.Count; i++)
                 {
                     for (int j = i + 1; j < cells.Count; j++)
+                        //foreach (VoronoiCell nearCell in proximityGrid.GetNearEntries(cells[i].Center.X, cells[i].Center.Y, maxCellSize + 0.1f))
                     {
                         //sites can never be inside multiple cells in a voronoi graph by definition
                         //if they are, that'll cause severe issues with the rest of the level generation.
@@ -756,6 +783,7 @@ namespace Barotrauma
                         //If that happens, let's just retry a couple of times (re-randomizing the sites and regenerating
                         //the map seems to fix the issue in all cases I've seen)
                         if (cells[j].IsPointInside(cells[i].Center))
+                            //if (nearCell != cells[i] && nearCell.IsPointInside(cells[i].Center))
                         {
                             voronoiGraphInvalid = true;
                             break;
@@ -1192,11 +1220,16 @@ namespace Barotrauma
             // generate the bodies and rendered triangles of the cells
             //----------------------------------------------------------------------------------
 
+
+            //Performance optimization #3 (Improved check for contained cells)
+            //var cellsSet = new HashSet<VoronoiCell>(cells);
             foreach (VoronoiCell cell in cells)
             {
                 foreach (GraphEdge ge in cell.Edges)
                 {
                     VoronoiCell adjacentCell = ge.AdjacentCell(cell);
+                    //Performance optimization #3 (Improved check for contained cells)
+                    //ge.IsSolid = adjacentCell == null || !cellsSet.Contains(adjacentCell);
                     ge.IsSolid = adjacentCell == null || !cells.Contains(adjacentCell);
                 }
             }
@@ -1430,10 +1463,10 @@ namespace Barotrauma
             Debug.WriteLine("Generatelevel: " + sw2.ElapsedMilliseconds + " ms");
             sw2.Restart();
 
-            Debug.WriteLine("**********************************************************************************");
-            Debug.WriteLine("Generated a map with " + siteCoordsX.Count + " sites in " + sw.ElapsedMilliseconds + " ms");
-            Debug.WriteLine("Seed: " + Seed);
-            Debug.WriteLine("**********************************************************************************");
+            Trace.WriteLine("**********************************************************************************");
+            Trace.WriteLine("Generated a map with " + siteCoordsX.Count + " sites in " + sw.ElapsedMilliseconds + " ms");
+            Trace.WriteLine("Seed: " + Seed);
+            Trace.WriteLine("**********************************************************************************");
 
             if (GameSettings.CurrentConfig.VerboseLogging)
             {
@@ -1456,6 +1489,43 @@ namespace Barotrauma
             Generating = false;
         }
 
+        private ProximityGrid<VoronoiCell> CreateVoronoiProximityGrid()
+        {
+            ProximityGridBuilder<VoronoiCell> builder = new ProximityGridBuilder<VoronoiCell>();
+            foreach (VoronoiCell cell in cells)
+            {
+                builder.Add(cell, cell.Center.X, cell.Center.Y);
+            }
+            ProximityGrid<VoronoiCell> proximityGrid = builder.Build(new Vector2(1000, 1000));
+            return proximityGrid;
+        }
+
+        private float GetVoronoiCellSizeUpperBounds()
+        {
+            //float maxCellSize = 0;
+            //foreach (VoronoiCell cell in cells)
+            //{
+            //    cell.GetBounds(out Vector2 min, out Vector2 max);
+            //    float maxDistanceX = Math.Max(Math.Abs(cell.Center.X - min.X), Math.Abs(max.X - cell.Center.X));
+            //    float maxDistanceY = Math.Max(Math.Abs(cell.Center.Y - min.Y), Math.Abs(max.Y - cell.Center.Y));
+            //    maxCellSize = Math.Max(maxCellSize, Math.Max(maxDistanceX, maxDistanceY));
+            //}
+
+            float maxDistanceCenterToVertex = 0;
+            Vector2 maxCenterPositions = new Vector2(float.MinValue, float.MinValue);
+            foreach (VoronoiCell cell in cells)
+            {
+                foreach (GraphEdge edge in cell.Edges)
+                {
+                    maxDistanceCenterToVertex = Math.Max(maxDistanceCenterToVertex, Math.Abs(cell.Center.X - edge.Point1.X));
+                    maxDistanceCenterToVertex = Math.Max(maxDistanceCenterToVertex, Math.Abs(cell.Center.Y - edge.Point1.Y));
+                    maxDistanceCenterToVertex = Math.Max(maxDistanceCenterToVertex, Math.Abs(cell.Center.X - edge.Point2.X));
+                    maxDistanceCenterToVertex = Math.Max(maxDistanceCenterToVertex, Math.Abs(cell.Center.Y - edge.Point2.Y));
+                }
+            }
+
+            return maxDistanceCenterToVertex;
+        }
 
         private void GenerateVoronoiSites()
         {
@@ -1466,6 +1536,29 @@ namespace Barotrauma
             siteCoordsX = new List<double>((borders.Height / siteInterval.Y) * (borders.Width / siteInterval.Y));
             siteCoordsY = new List<double>((borders.Height / siteInterval.Y) * (borders.Width / siteInterval.Y));
             const int caveSiteInterval = 500;
+
+
+            //Performance optimization #?
+            //float maxDistance = 10.0f;
+            //ProximityGrid<(int x, int y)> siteClosenessGrid = new ProximityGrid<(int x, int y)>(
+            //    maxDistance,
+            //    siteInterval.X / 2 - siteVariance.X,
+            //    siteInterval.Y / 2 - siteVariance.Y,
+            //    borders.Width - siteInterval.X + siteVariance.X * 2,
+            //    borders.Height - siteInterval.Y + siteVariance.Y * 2);
+
+            //bool IsCloseToSite(IEnumerable<(int x, int y)> sites, int siteX, int siteY, float maxDistanceSquared)
+            //{
+            //    foreach ((int x, int y) site in sites)
+            //    {
+            //        if (MathUtils.DistanceSquared(siteX, siteY, site.x, site.y) < maxDistanceSquared)
+            //        {
+            //            return true;
+            //        }
+            //    }
+            //    return false;                       
+            //}
+
             for (int x = siteInterval.X / 2; x < borders.Width - siteInterval.X / 2; x += siteInterval.X)
             {
                 for (int y = siteInterval.Y / 2; y < borders.Height - siteInterval.Y / 2; y += siteInterval.Y)
@@ -1857,7 +1950,11 @@ namespace Barotrauma
 
         private List<VoronoiCell> GetTooCloseCells(List<VoronoiCell> emptyCells, float minDistance)
         {
+            //Performance optimization #4
+            //ISet<VoronoiCell> tooCloseCells = new HashSet<VoronoiCell>();
             List<VoronoiCell> tooCloseCells = new List<VoronoiCell>();
+
+            //if (minDistance <= 0.0f) { return tooCloseCells.ToList(); } //Performance optimization #4
             if (minDistance <= 0.0f) { return tooCloseCells; }
             foreach (var cell in emptyCells.Distinct())
             {
@@ -1869,6 +1966,7 @@ namespace Barotrauma
                     }
                 }
             }
+            //return tooCloseCells.ToList(); //Performance optimization #4
             return tooCloseCells;
         }
 
