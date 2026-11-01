@@ -484,8 +484,8 @@ namespace Barotrauma
                     Vertices bodyVertices = new Vertices(triangles[i]);
                     PolygonShape polygon = new PolygonShape(bodyVertices, 5.0f);
                     Fixture fixture = new Fixture(polygon,
-                        Physics.CollisionLevel,
-                        Physics.CollisionAll)
+                        cellBody.FixtureList.Count == 0 ? Physics.CollisionNone : Physics.CollisionLevel,
+                        cellBody.FixtureList.Count == 0 ? Physics.CollisionNone : Physics.CollisionAll)
                     {
                         UserData = cell
                     };
@@ -503,6 +503,10 @@ namespace Barotrauma
                 cell.Body = cellBody;
             }
             cellBody.ResetMassData();
+
+            //Required to set collision properties correctly after adding fixtures
+            cellBody.SetCollisionCategories(Physics.CollisionLevel);
+            cellBody.SetCollidesWith(Physics.CollisionAll);
 
             return cellBody;
         }
