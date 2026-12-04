@@ -520,9 +520,6 @@ namespace Barotrauma
 
         public static Level Generate(LevelData levelData, bool mirror, Location startLocation, Location endLocation, SubmarineInfo startOutpost = null, SubmarineInfo endOutpost = null)
         {
-            Stopwatch sw = Stopwatch.StartNew();
-            TimeSpan startProcessorTime = Process.GetCurrentProcess().TotalProcessorTime;
-
             Debug.Assert(levelData.Biome != null);
             if (levelData.Biome == null) { throw new ArgumentException("Biome was null"); }
             if (levelData.Size.X <= 0) { throw new ArgumentException("Level width needs to be larger than zero."); }
@@ -534,17 +531,6 @@ namespace Barotrauma
                 preSelectedEndOutpost = endOutpost
             };
             level.Generate(mirror, startLocation, endLocation);
-
-            TimeSpan endProcessorTime = Process.GetCurrentProcess().TotalProcessorTime;
-            sw.Stop();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            using (StreamWriter writer = new StreamWriter(new FileStream("LevelGenerationTime.dat", FileMode.OpenOrCreate)))
-            {
-                writer.WriteLine($"{sw.ElapsedMilliseconds} {(endProcessorTime-startProcessorTime).TotalMilliseconds} {Process.GetCurrentProcess().WorkingSet64} {Process.GetCurrentProcess().PeakWorkingSet64}");
-            }
-
-            Trace.WriteLine($"Time for level generation: {sw.ElapsedMilliseconds}");
 
             return level;
         }
