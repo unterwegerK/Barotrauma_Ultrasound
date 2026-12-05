@@ -17,11 +17,6 @@ using Voronoi2;
 
 namespace Barotrauma
 {
-    using System.Diagnostics.Tracing;
-
-    using System;
-    using System.Threading;
-
     partial class Level : Entity, IServerSerializable
     {
         public enum PlacementType
@@ -501,10 +496,6 @@ namespace Barotrauma
         {
             LevelData = levelData;
             borders = new Rectangle(Point.Zero, levelData.Size);
-            if(levelData.Size.X < 0)
-            {
-                borders = new Rectangle(Point.Zero, new Point(1000000, 600000));
-            }
         }
 
         public bool ShouldSpawnCrewInsideOutpost()
@@ -531,7 +522,6 @@ namespace Barotrauma
                 preSelectedEndOutpost = endOutpost
             };
             level.Generate(mirror, startLocation, endLocation);
-
             return level;
         }
 
