@@ -1474,15 +1474,6 @@ namespace Barotrauma
 
         private float GetVoronoiCellSizeUpperBounds()
         {
-            //float maxCellSize = 0;
-            //foreach (VoronoiCell cell in cells)
-            //{
-            //    cell.GetBounds(out Vector2 min, out Vector2 max);
-            //    float maxDistanceX = Math.Max(Math.Abs(cell.Center.X - min.X), Math.Abs(max.X - cell.Center.X));
-            //    float maxDistanceY = Math.Max(Math.Abs(cell.Center.Y - min.Y), Math.Abs(max.Y - cell.Center.Y));
-            //    maxCellSize = Math.Max(maxCellSize, Math.Max(maxDistanceX, maxDistanceY));
-            //}
-
             float maxDistanceCenterToVertex = 0;
             Vector2 maxCenterPositions = new Vector2(float.MinValue, float.MinValue);
             foreach (VoronoiCell cell in cells)
