@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using Voronoi2;
@@ -1436,10 +1435,10 @@ namespace Barotrauma
             Debug.WriteLine("Generatelevel: " + sw2.ElapsedMilliseconds + " ms");
             sw2.Restart();
 
-            Trace.WriteLine("**********************************************************************************");
-            Trace.WriteLine("Generated a map with " + siteCoordsX.Count + " sites in " + sw.ElapsedMilliseconds + " ms");
-            Trace.WriteLine("Seed: " + Seed);
-            Trace.WriteLine("**********************************************************************************");
+            Debug.WriteLine("**********************************************************************************");
+            Debug.WriteLine("Generated a map with " + siteCoordsX.Count + " sites in " + sw.ElapsedMilliseconds + " ms");
+            Debug.WriteLine("Seed: " + Seed);
+            Debug.WriteLine("**********************************************************************************");
 
             if (GameSettings.CurrentConfig.VerboseLogging)
             {
@@ -1509,7 +1508,6 @@ namespace Barotrauma
             siteCoordsX = new List<double>((borders.Height / siteInterval.Y) * (borders.Width / siteInterval.Y));
             siteCoordsY = new List<double>((borders.Height / siteInterval.Y) * (borders.Width / siteInterval.Y));
             const int caveSiteInterval = 500;
-
             for (int x = siteInterval.X / 2; x < borders.Width - siteInterval.X / 2; x += siteInterval.X)
             {
                 for (int y = siteInterval.Y / 2; y < borders.Height - siteInterval.Y / 2; y += siteInterval.Y)
