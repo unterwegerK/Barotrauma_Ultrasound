@@ -80,19 +80,6 @@ namespace Barotrauma
             }
         }
 
-        internal void Add(GridCellEntry gridCellEntry, int x, int y)
-        {
-
-            int gridCellIndex = GetLinearGridCellIndex(GetGridCellIndex(x, y));
-
-            if (gridCells[gridCellIndex] == null)
-            {
-                gridCells[gridCellIndex] = new List<GridCellEntry>();
-            }
-
-            gridCells[gridCellIndex].Add(gridCellEntry);
-        }
-
         private int GetGridCellIndexX(double x) {
             return (int)((x - offsetX) / siteAreaWidth * subdivisionFactorX);
         }
