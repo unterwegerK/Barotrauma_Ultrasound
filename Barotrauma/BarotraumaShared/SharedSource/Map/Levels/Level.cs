@@ -1468,7 +1468,7 @@ namespace Barotrauma
             {
                 builder.Add(cell, cell.Center.X, cell.Center.Y);
             }
-            ProximityGrid<VoronoiCell> proximityGrid = builder.Build(new Vector2(1000, 1000));
+            ProximityGrid<VoronoiCell> proximityGrid = builder.Build(new Vector2(500, 500));
             return proximityGrid;
         }
 
